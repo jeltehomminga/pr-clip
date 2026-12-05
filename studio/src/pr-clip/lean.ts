@@ -31,10 +31,13 @@ export const leanFeel = (frame: number, beat: PairBeat): React.CSSProperties => 
 /**
  * While leaned in, the footage fades out above the caption band, so the caption never
  * sits over it and the band itself stays still. At rest there is no mask at all.
+ * The edge reaches fadeTop in the first 2 % of the move: an edge that moved with the whole lean
+ * trailed the frames' bottoms, and the caption read white on white for about 10 frames each way.
+ * Frames at rest end above fadeTop, so the early edge cuts none of them.
  */
 export const captionFade = (progress: number): React.CSSProperties => {
   if (progress === 0) return {}
-  const y = interpolate(progress, [0, 1], [1080, fadeTop], clamp)
+  const y = interpolate(progress, [0, 0.02], [1080, fadeTop], clamp)
   const mask = `linear-gradient(#000 ${y}px, transparent ${y + 30}px)`
   return { maskImage: mask, WebkitMaskImage: mask }
 }
