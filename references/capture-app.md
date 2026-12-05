@@ -80,6 +80,7 @@ adb -s <serial> shell am start -a android.intent.action.VIEW -d "'<same link>'" 
 
 - `<scheme>` is the dev client's scheme (`exp+<slug>` by default); put it in `takes.json`'s `app.scheme`.
 - `disableOnboarding=1` and `disableAutoLaunch=1` keep the dev menu closed at launch, then and on later launches (saved in its prefs). An open dev menu hides the app from `describe`.
+- No dev client (a plain `expo run:ios` debug build, like a library's example app): there is no link to open. Launch with `xcrun simctl launch <udid> <bundleId> -RCT_jsLocation 127.0.0.1:<port>` every time, from the take's preset. A `defaults write` of `RCT_jsLocation` doesn't hold: Expo's `adoptInfoPlistMetroPort()` resets it to `localhost:8081` at each launch.
 - `__expo_disable_fab=1` keeps the floating Tools gear out of the frames, for this launch only. To turn it off for good on iOS: `xcrun simctl spawn <udid> defaults write <bundleId> EXDevMenuShowFloatingActionButton -bool NO`, then restart the app. `defaults read` gives `0`.
 
 ## Status bar
@@ -190,6 +191,7 @@ When the test environment can't produce a state, force it in the running dev cli
 **Traps:**
 
 - argent hands back a Promise unresolved. Chain `.then` that stores the outcome on `globalThis`, and read it with a second call.
+- Right after a cold start, `debugger-evaluate` can fail with "no CDP targets" while the first screen already shows: the debugger target attaches a moment later. Retry it once a second for up to 20 s.
 - Your evals run on Hermes without Babel. In a `for (const x of …)` loop every closure sees the last value: use `forEach`. A first draft of a wrapper wrapped every GET as DELETE this way and cached `{}` over four queries.
 - MSW in the dev runtime didn't work: response bodies arrived empty.
 - **A forced answer is per language.** A stub that replays one language's response shows that language in the other language's take. Let unforced calls go to the server, or force each language separately. One clip re-shot its second-language look for this.

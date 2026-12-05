@@ -72,6 +72,8 @@ unzip -p base.apk assets/app.fingerprint | jq -r .hash
 
 Compare it with `fingerprint:generate --platform android` in the worktree. An `android/` folder in the worktree or not gives the same hash. When the hashes differ, diff the two `sources` lists (`jq .sources`) to see what moved.
 
+**An app without expo-updates** has no fingerprint on the device, so `app-preflight.sh` can't run its native row. Leave `app.bundleId` out of `takes.json` and compare `npx @expo/fingerprint .` in each worktree by hand: when the hashes match, one build serves both sides.
+
 **Never read `assets/fingerprint` on Android.** expo-updates' `create<Variant>UpdatesResources` Gradle task declares no source inputs, so an incremental build skips it and the file keeps the first build's hash. expo-constants' `createExpoFingerprint` rewrites `assets/app.fingerprint` on every debug build (`upToDateWhen { false }`). On one clip `assets/fingerprint` showed an old hash, while `app.fingerprint` and the worktree agreed (same 100 sources), and the after bundle ran.
 
 ## Kept dev clients
