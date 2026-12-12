@@ -89,15 +89,24 @@ fi
 wm=$(cd /tmp && argent flags 2>/dev/null | awk '$1=="video-watermark"{print $2}')
 [ "$wm" = disabled ] && row ok watermark off || row FAIL watermark "${wm:-unknown}: argent disable video-watermark"
 
-if "$V/scripts/statusbar.sh" "$dev" >/dev/null; then
+barshot() { # barshot : a screenshot's status bar check, "no screenshot" without one; a failed shot is kept
+  local shot out
   shot=$(cd /tmp && argent run screenshot --udid "$dev" --scale 1.0 --includeImageInContext false | grep -o -E '/[^"]+\.png' | head -1)
-  if [ -f "$shot" ]; then
-    bar=$(node "$V/scripts/statusbar-check.js" "$shot")
-    [[ $bar == *"status bar ok"* ]] && row ok "status bar" "${bar##*status bar }" || row FAIL "status bar" "${bar##*status bar }"
-    command rm -f "$shot"
-  else
-    row FAIL "status bar" "no screenshot"
+  [ -f "$shot" ] || { echo "no screenshot"; return; }
+  out=$(node "$V/scripts/statusbar-check.js" "$shot")
+  echo "$out"
+  if [[ $out == *"status bar ok"* ]]; then command rm -f "$shot"; else mv "$shot" "${TMPDIR:-/tmp}/statusbar-fail.png"; fi
+}
+if "$V/scripts/statusbar.sh" "$dev" >/dev/null; then
+  bar=$(barshot)
+  # Once more 1 s later: a good bar failed 2 of 3 runs seconds after a restart, then passed 10 in a row.
+  # A bad bar fails both.
+  if [[ $bar != *"status bar ok"* ]]; then
+    first=${bar##*status bar }
+    sleep 1
+    bar="$(barshot) (first try: $first, see ${TMPDIR:-/tmp}/statusbar-fail.png)"
   fi
+  [[ $bar == *"status bar ok"* ]] && row ok "status bar" "${bar##*status bar }" || row FAIL "status bar" "${bar##*status bar }"
 else
   row FAIL "status bar" "scripts/statusbar.sh $dev failed"
 fi

@@ -128,6 +128,7 @@ http
       })
       ws.on('open', async () => {
         await send('Page.enable')
+        await send('Page.bringToFront') // a background tab paints nothing, so it gives no frames
         await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile })
         if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
         const ids = fs.readFileSync(path.join(__dirname, '..', 'identifiers.json'), 'utf8')

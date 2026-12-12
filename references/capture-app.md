@@ -68,6 +68,12 @@ curl -s localhost:<port>/json            # once the app is up: only your device
 - Under `CI=1` a taken port only logs a line, hence the `lsof` check. Another session once ran Metro on 8082, and another session's simulator re-attached to a clip's Metro on its old port.
 - One Metro per device. With two devices on one Metro, argent refuses a udid and wants the logical id.
 - Pass `--port` to argent's debugger calls.
+- **Build the bundle once before the first open after `-c`.** The first build can outlast the dev client's own wait ("The request timed out"), most of all with two Metros bundling at once:
+
+  ```bash
+  curl -s -o /dev/null "$(curl -s -H 'expo-platform: ios' -H 'accept: application/expo+json,application/json' localhost:<port> | jq -r .launchAsset.url)"
+  ```
+
 - With `CI=1` Metro doesn't watch files and `/reload` does nothing. Restart Metro after the worktree moves between commits, and cold-start the app when a state needs a fresh mount.
 - If the app's logger reads env vars, turn its noisy categories off in Metro's process env (no file edit) while you force states, so the forced calls raise no LogBox.
 
@@ -125,6 +131,8 @@ No leftovers: a detour through iOS Settings leaves a "◀ Settings" back link in
   ```
 
   Never crop the phone's top or bottom to hide one: a cropped phone looks squat, as if its top were missing.
+- **No keyboard suggestions in a typing take.** The bar above the iOS keyboard repeats what is typed, part of an email included. Turn it off on the clone, then cold-start the app: `xcrun simctl spawn <udid> defaults write com.apple.keyboard.preferences KeyboardPrediction -bool NO`.
+- **Same bottom edge on both clones.** One clone once showed the home indicator on every frame and the other didn't, and a whole side was shot again. Take the first take alone on each side (`scripts/app-takes.sh <KEY> <side> <take>`), compare the bottom of the two, then shoot the rest. `argent run boot-device --force` cleared the indicator.
 - **Untranslated copy.** Before the first capture, grep the translation files for your project's untranslated marker (a suffix, a `TODO`). One on a widget on the start screen was in almost every clip, and cost a full re-shoot two rounds later. Fix it in the capture branch first, or keep it out of frame.
 - **Settle before you tap.** Two `describe` calls in a row must agree (or `argent run await-screen-idle`). Scroll momentum once moved a list mid-tap, and the tap opened a dev tool screen.
 - **Same framing on both sides.** Swipe with `momentum: false` to the end of the screen, then one small drag back (0.045 of the screen worked). That repeats to about 8 px.
@@ -139,6 +147,8 @@ No leftovers: a detour through iOS Settings leaves a "◀ Settings" back link in
   - `showTouches true` draws the tap pulse and the swipe trail: right for an explanatory clip. Set it false for a clean one.
   - argent records at the device's native size, 30 fps, h264. There is no size or fps option; an 8 s phone clip is about 1.2 MB. Keep captures native: brackets are measured on them, and the render scales down anyway.
 - **Timing.** A `run-sequence` step's `delayMs` waits *after* its step, but a `gesture-custom` event's `delayMs` waits *before* it. So a lead-in before a gesture goes on the step before it, or on the gesture's first event. One recording started with no lead-in because of this.
+- **Hold the changed state in a before take.** The lean-in lands about 45 frames after the pair's bracket. A before take that taps on to another screen holds the changed state at least 75 frames first, or the camera lands in the middle of the push.
+- **Same answer time on both sides.** A busy machine can make one side answer its tap much later (42 frames against 11 on one pair), and that reads as a slower build. Compare the frames from tap to response, then shoot the slow side again with the other side's Metro stopped.
 - **Drags** (Android): `gesture-custom` with a Down, a Move on the same point with `delayMs` 700 (the hold), then a Move to the target with `delayMs` 1100–1500 and `interpolate: 45`. The same events on both sides land the finger on the same frame.
 - **A still cut from a recording with touches shown:** the touch dot lingers about 8 frames after the finger lifts. Pick a frame where it is gone.
   - The same goes for a recording's end: its last frame becomes the end hold. Trim it 8 or more frames after the finger lifts, or the end hold keeps the dot. One clip held the touch dot where a tapped button had been.
@@ -202,6 +212,9 @@ When the test environment can't produce a state, force it in the running dev cli
 - **Dark on iOS:** the app's theme on Automatic (follow system), then `xcrun simctl ui <udid> appearance dark`. Set it back to light for the next capture.
 - **Dark on Android:** `adb -s <serial> shell cmd uimode night yes` (`no` to undo), with the app on Automatic. The switch swallows the next tap: tap again.
 - **Second language:** switch it in the app's own settings when it has one. Wait for the data, and for any confirmation toast to go. Switch back straight after.
+- **System sheets and dialogs follow the device's language, not the app's** (a share sheet, a date picker). Set it on the clone too, then cold-start the app:
+  - iOS: `argent run system-settings --udid <udid> --settings-json '{"language":["fr-FR"],"region":"fr_FR"}'`.
+  - Android, for this app only: `adb -s <serial> shell cmd locale set-app-locales <bundleId> --locales fr-FR`; `--locales ""` at teardown.
 
 ## Variants
 
@@ -283,6 +296,11 @@ Why: driving 10 known takes turn by turn took 93 agent turns and 18.5 min, of wh
   - Give it an `aim` (`[{ "label", "x", "y" }]`) for each tap whose target is on screen before the recording. The runner stops the take unless that element holds the point.
   - In an after-only take, put an `await-ui-element` step before each tap that needs something new on screen: `{"tool": "await-ui-element", "args": {"condition": "visible", "selector": {"text": "Settings"}, "timeoutMs": 8000}}`. It works under `wm size` too. A sheet once took 50 frames to open instead of 6; the fixed delay tapped the backdrop, closed the sheet, and the take still passed.
   - A pair (`01-before`, `01-after`) keeps fixed delays, so its sides match.
+
+**YAML traps on both platforms:**
+
+- A value that starts with a quoted string (`executionPrerequisite: "Account" sheet open`) doesn't parse, and the entry fails in the middle of the side. Quote the whole value: `'"Account" sheet open'`.
+- `await: { visible: … }` never matches text below the fold. Wait for a line at the top of the new screen.
 
 **YAML traps on Android:**
 

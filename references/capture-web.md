@@ -32,6 +32,9 @@ node scripts/cdp-shot.js 9333 <url-substr> videos/<KEY>/media/01-before.png \
 
 - That gives a 2700×1520 PNG of the viewport.
 - Use the same viewport, scroll and settle on both sides.
+- **Theme.** A page that follows the system shows the Mac's own dark mode. Set the site's stored theme (what its own toggle saves, often a `localStorage` key) before every take, on both sides.
+- **Scrollbar.** With macOS in dark mode, Chrome draws a dark scrollbar down the right edge of a desktop viewport. Hide it on both sides, recordings too: `html::-webkit-scrollbar { display: none } html { scrollbar-width: none }`.
+- **Sticky header.** Nothing may sit half under it: a title's cut-off descender reads as a glitch. Change the scroll until the element is fully in or fully out.
 - **The settle wait.** The viewport change makes the app re-render at the new breakpoint and fetch again. On one app a shot 500 ms after the change caught the page before hydration (header and greeting only); 10 s was enough there. Look at the shot before you trust it.
 - `--eval` runs after the settle, right before the shot: a viewport change re-renders the page and would undo earlier DOM edits.
 
@@ -124,7 +127,7 @@ node scripts/web-record.js 9333 <url-substr> videos/<KEY>/media/01-before.mp4 \
 
 Drive the take from a second CDP session while `web-record.js` films: start the recorder, wait 0.8 s, run the driver. Use the same driver and timings on both sides. Write it as `videos/<KEY>/capture/drive.js`, with `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText` and `Input.dispatchTouchEvent`.
 
-- **Mouse.** Screencast frames carry no cursor. The driver injects a grey dot that follows `pointermove` and stands in for it. Click a field in its left padding, so the dot leaves the text clear.
+- **Mouse.** Screencast frames carry no cursor. The driver injects a grey dot that follows `pointermove` and stands in for it. Click a field in its left padding, so the dot leaves the text clear. After the last click, move the dot off the control and fade it out: parked on a button it reads as a radio button, and the end card shows that last frame again.
 - **Keys.** Show them in a dark pill with white key names, as screen recorders do.
   - One burst adds up ("Tab → → → End"), and the newest key pops in.
   - The pill stays 2.5 s after the last key, so the held end frame still shows what was pressed.
@@ -168,6 +171,8 @@ Brackets are `rings` in `props.json`, in the file's own pixels. Every capture an
   - Never probe on text or an icon: a glyph ends the walk early.
   - `--bg X,Y` names a background pixel, so border and shadow count as card: the outer edge.
   - Dark mode cards differ little from the page: lower `--tolerance` (6 worked).
+  - A text-only button is bracketed on its frame, the size of the button beside it, not on its word: brackets right around the word read as typed "[Cancel]".
+  - A bottom sheet runs on behind the phone's rounded corners. End its bracket above them (y 2540 on a 1206×2622 capture), or the lower corners land on the bezel.
 - **A list card with row dividers:** measure each row and join them (`202,592 2296×194` was two rows).
 - **What no walk can take**: a line of text (an error message under a field), a dashed outline, a white card on a white sheet. Take the bounding box of the non-background pixels in a region, then look at the drawn rect before it goes into props:
 
