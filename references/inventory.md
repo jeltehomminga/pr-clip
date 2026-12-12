@@ -80,6 +80,7 @@ Leave these out, and log each with its reason:
 - Nothing changes on screen, for example a failed refresh that keeps the old data.
 - It needs another login, account or platform than the clip uses. The exception: the PR is about that case.
 - It is only heard, not seen (a screen-reader label).
+- It is the largest accessibility text size, also when the test plan checks it: a title that breaks in the middle of a word reads as a broken product. The exception: the PR is about that size.
 - It can't render, because a parent's gate shows something else first. On one clip, a screen replaced its whole body with its own "unavailable" card whenever one request failed, so a child card's error branch never showed. Read the parent screen's early returns before you keep a row.
 
 ## Beats

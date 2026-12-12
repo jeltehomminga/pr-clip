@@ -1,8 +1,10 @@
 ---
 name: pr-clip
 description: Makes before/after video clips of a GitHub pull request. Use when the user asks for a PR clip, a before/after video, "make a video of this PR or feature", or a video for a code review. Films web pages over Chrome DevTools and iOS/Android apps through argent, shows every state the PR built with captions read aloud and an end card of the PR's facts, and renders locally with Remotion.
+license: MIT
+compatibility: macOS with Node 24 or later, ffmpeg, jq and the gh CLI, and an agent that runs shell commands and looks at images. Web clips need Chrome; app clips need Xcode or the Android SDK, argent and an Expo dev client.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # PR clip
