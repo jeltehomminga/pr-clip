@@ -5,7 +5,9 @@
 #   page    emails and a long number in the page body, in fields, in an SVG and in an element without a
 #           box of its own: recording and still
 #   ids     a pattern added to identifiers.json between two captures of one page: the second uses it
-#   leak    an email split over two elements, which the blur can't match: the take must fail (exit 7)
+#   leak    an email split over two elements, in HTML and in an SVG <text>, which the blur can't match: the
+#           take must fail (exit 7) and the still must count both
+#   chart   an SVG chart's axis labels, which joined would read as a long number: sharp, and the take passes
 #   first   an element named in window.vsBlur, there from the start: blurred in the first frame too. A
 #           race: without web-record.js's wait for the paint 5 of 40 takes failed, so after a change to
 #           how it starts filming, do 20 runs
@@ -47,12 +49,17 @@ cat >"$tmp/page.html" <<EOF
 <input style="top:110px" value="ada@example.com">
 <textarea style="top:140px">ada@example.com</textarea>
 <p style="top:165px"><span>ada@example.com</span> <span style="display:contents">ada@example.com</span></p>
-<svg style="position:fixed;top:185px;left:10px" width="300" height="22"><text y="16"><tspan>ada@example.com</tspan></text></svg>
+<div style="position:fixed;top:185px;left:10px"><svg width="300" height="22"><text y="16"><tspan>ada@example.com</tspan></text></svg></div>
 <p style="top:230px">Plain line</p></main>
 <script>document.getElementById('split').append('ada', '@example.com')</script>
 EOF
 cat >"$tmp/leak.html" <<EOF
-<!doctype html>$css<main><p style="top:20px"><b>ada</b><b>@example.com</b></p></main>
+<!doctype html>$css<main><p style="top:20px"><b>ada</b><b>@example.com</b></p>
+<div style="position:fixed;top:50px;left:10px"><svg width="300" height="22"><text y="16"><tspan>ada</tspan><tspan>@example.com</tspan></text></svg></div></main>
+EOF
+cat >"$tmp/chart.html" <<EOF
+<!doctype html>$css<main><div style="position:fixed;top:20px;left:10px"><svg width="300" height="22">
+<g><text y="16">0</text><text x="40" y="16">100</text><text x="100" y="16">200</text><text x="160" y="16">300</text></g></svg></div></main>
 EOF
 cat >"$tmp/first.html" <<EOF
 <!doctype html>$css<main><p class="greeting" style="top:20px">Good morning Ada</p></main>
@@ -155,8 +162,14 @@ take leak
 open_page leak
 node "$here/cdp-shot.js" "$port" leak.html "$tmp/still.png" --viewport 400x300@1 --eval "$(cat "$here/web-prep.js")" >"$tmp/still.log"
 stop_chrome
-grep -q 'visible identifiers 1' "$tmp/still.log" || fail "leak: the still reports $(grep -o 'visible identifiers.*' "$tmp/still.log")"
+grep -q 'visible identifiers 2' "$tmp/still.log" || fail "leak: the still reports $(grep -o 'visible identifiers.*' "$tmp/still.log"), not 2"
 summary leak
+
+before=$bad
+take chart
+[ "$status" = 0 ] || fail "chart: web-record.js exit $status on axis labels: $(grep -o 'visible identifiers.*' "$tmp/take.log")"
+[ "$(luma "$ids" -i "$tmp/take.mp4.frames/f%05d.png" | tail -1 | sharp)" = 1 ] || fail "chart: the labels are not sharp at the end"
+summary chart
 
 for page in first flash; do
   before=$bad

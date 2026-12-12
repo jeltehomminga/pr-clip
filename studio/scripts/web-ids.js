@@ -3,8 +3,8 @@
 // or without a prep. A driver that runs web-prep.js on a page neither of them has open loads it first:
 //   `window.vsIds = ${ids}.patterns; ${web-ids.js}; ${web-prep.js}`
 // An identifier is an element's own text or a field's value. What this can't see: an iframe, a canvas,
-// an image, a shadow root (the scan does read an open one). Blur the element around those with
-// window.vsBlur. After a change here, run scripts/web-blur.check.sh.
+// an image, a shadow root (the scan does read an open one), an identifier split over two <text> elements
+// of an SVG. Blur the element around those with window.vsBlur. After a change here, run scripts/web-blur.check.sh.
 (() => {
   // One observer per page, however often this is injected; window.vsIds may have changed since.
   if (window.vsLoadIds) return window.vsLoadIds()
@@ -77,7 +77,10 @@
   }
   const everyElement = (root) => [...root.querySelectorAll("*")].flatMap((el) => [el, ...(el.shadowRoot ? everyElement(el.shadowRoot) : [])])
   // As rendered, so an email split over inline elements counts too: the innermost element that reads as one.
-  const reads = (el) => el.checkVisibility() && isId(el.innerText ?? el.textContent)
+  // SVG has no innerText, and textContent joins a chart's labels 0, 100, 200, 300 into one long number. So its
+  // parts go on lines of their own, as in the innerText of the HTML around it.
+  const shown = (el) => el.innerText ?? (el.querySelector("text") ? [...el.children].map(shown).join("\n") : el.textContent)
+  const reads = (el) => el.checkVisibility() && isId(shown(el))
   /** The elements in the viewport whose identifier a viewer can read, by tag, id and class. Never the value. */
   window.vsVisibleIds = () =>
     everyElement(document)

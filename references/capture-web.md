@@ -56,7 +56,7 @@ It can't see everything. Name the element in `window.vsBlur` for:
 - It scrolls to `window.vsScrollY`.
 - It scans what is left on screen and prints `hidden N, other fixed N (…), blurred N, visible identifiers N`.
 
-The output must read `visible identifiers 0`. Otherwise it names the elements: blur them too, or reframe. Never ship it. The scan finds a split identifier and one in an open web component, but nothing in an iframe, a canvas or an image: look at the shot for those.
+The output must read `visible identifiers 0`. Otherwise it names the elements: blur them too, or reframe. Never ship it. The scan finds a split identifier and one in an open web component, but nothing in an iframe, a canvas or an image, and not one split over two `<text>` elements of an SVG: look at the shot for those.
 
 ```bash
 --eval "window.vsScrollY = 820; window.vsHide = ['#chat-launcher']; window.vsBlur = ['.account-switcher', '[data-testid=address]']; $(cat scripts/web-prep.js)"
