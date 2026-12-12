@@ -68,22 +68,39 @@
     document.querySelectorAll(field).forEach(mark)
   }, 50)
 
+  const blurs = (el) => paints(el) && parseFloat(getComputedStyle(el).filter.split("blur(")[1]) >= 6
+  const behindBlur = (el) => Boolean(el) && (blurs(el) || behindBlur(up(el)))
   const readable = (el) => {
     const r = painter(el).getBoundingClientRect()
     if (r.width === 0 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false
-    if (!painter(el).checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
-    for (let a = el; a; a = up(a)) if (paints(a) && parseFloat(getComputedStyle(a).filter.split("blur(")[1]) >= 6) return false
-    return true
+    return painter(el).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !behindBlur(el)
   }
   const everyElement = (root) => [...root.querySelectorAll("*")].flatMap((el) => [el, ...(el.shadowRoot ? everyElement(el.shadowRoot) : [])])
   // As rendered, so an email split over inline elements counts too: the innermost element that reads as one.
   // SVG has no innerText, and textContent joins a chart's labels 0, 100, 200, 300 into one long number. So its
   // parts go on lines of their own, as in the innerText of the HTML around it.
-  const shown = (el) => el.innerText ?? (el.querySelector("text") ? [...el.children].map(shown).join("\n") : el.textContent)
-  const reads = (el) => el.checkVisibility() && isId(shown(el))
+  const parts = (el) => [...el.childNodes].map((n) => (n.nodeType === 8 ? "" : (n.data ?? shown(n)))).join(el.querySelector("text") ? "\n" : "")
+  // Nothing for a hidden element: a hidden <select>'s own innerText still has its options.
+  const shown = (el) => (el.checkVisibility({ visibilityProperty: true }) ? (el.innerText ?? parts(el)) : "")
+  const reads = (el) => isId(shown(el))
   /** The elements in the viewport whose identifier a viewer can read, by tag, id and class. Never the value. */
-  window.vsVisibleIds = () =>
-    everyElement(document)
-      .filter((el) => (hasId(el) || (reads(el) && ![...el.children].some(reads))) && readable(el))
-      .map((el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "") + (el.classList[0] ? `.${el.classList[0]}` : ""))
+  window.vsVisibleIds = () => {
+    const all = everyElement(document)
+    const seen = all.filter(readable)
+    // Everything behind a blur is hidden during the scan, which the browser never paints: innerText leaves hidden
+    // text out, so a blurred identifier can't stand in for a readable one split over the elements next to it.
+    const hidden = all.filter(behindBlur).map((el) => [el, el.style.cssText])
+    const restyle = (css) => hidden.forEach(([el, was]) => (el.style.cssText = `${was}; ${css}`))
+    try {
+      restyle("transition: none !important; visibility: hidden !important") // a transition would keep the text at first
+      return seen
+        .filter((el) => hasId(el) || (reads(el) && ![...el.children].some(reads)))
+        .map((el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "") + (el.classList[0] ? `.${el.classList[0]}` : ""))
+    } finally {
+      // Visible again before its own transition is back, which would ease it in on the page.
+      restyle("transition: none !important")
+      document.documentElement.getBoundingClientRect()
+      restyle("")
+    }
+  }
 })()

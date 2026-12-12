@@ -2,11 +2,12 @@
 # Checks that a web capture never shows an identifier: films and shoots test pages in a headless Chrome
 # of its own and looks for dark (sharp) text in every screencast frame.
 #   scripts/web-blur.check.sh [runs]     (default 5, about 90 s; 20 take 6 min)
-#   page    emails and a long number in the page body, in fields, in an SVG and in an element without a
-#           box of its own: recording and still
+#   page    emails and a long number in the page body, in fields, in an SVG (its tooltip too) and in or
+#           under an element without a box of its own: recording and still
 #   ids     a pattern added to identifiers.json between two captures of one page: the second uses it
-#   leak    an email split over two elements, in HTML and in an SVG <text>, which the blur can't match: the
-#           take must fail (exit 7) and the still must count both
+#   leak    an email split over two elements, in HTML, in an SVG <text>, next to one that is blurred and next
+#           to a blurred select, which the blur can't match: the take must fail (exit 7) and the still must
+#           count all four
 #   chart   an SVG chart's axis labels, which joined would read as a long number: sharp, and the take passes
 #   first   an element named in window.vsBlur, there from the start: blurred in the first frame too. A
 #           race: without web-record.js's wait for the paint 5 of 40 takes failed, so after a change to
@@ -44,6 +45,8 @@ css='<style>body{margin:0} p,input,textarea,button{position:fixed;left:10px;marg
 cat >"$tmp/page.html" <<EOF
 <!doctype html>$css<header></header><main>
 <p style="top:20px">ada@example.com</p>
+<div style="position:fixed;top:20px;left:200px"><div style="display:contents"><span>ada@example.com</span></div></div>
+<div style="position:fixed;top:50px;left:200px"><svg width="20" height="20"><title>ada@example.com</title><path d="M0 0h9v9z" fill="white"/></svg></div>
 <p style="top:50px">471100420815</p>
 <p style="top:80px" id="split"></p>
 <input style="top:110px" value="ada@example.com">
@@ -55,7 +58,9 @@ cat >"$tmp/page.html" <<EOF
 EOF
 cat >"$tmp/leak.html" <<EOF
 <!doctype html>$css<main><p style="top:20px"><b>ada</b><b>@example.com</b></p>
-<div style="position:fixed;top:50px;left:10px"><svg width="300" height="22"><text y="16"><tspan>ada</tspan><tspan>@example.com</tspan></text></svg></div></main>
+<div style="position:fixed;top:50px;left:10px"><svg width="300" height="22"><text y="16"><tspan>ada</tspan><tspan>@example.com</tspan></text></svg></div>
+<p style="top:80px"><b>ada</b><b>@example.com</b><span>bob@example.com</span></p>
+<p style="top:110px"><b>ada</b><b>@example.com</b><select><option>bob@example.com</option></select></p></main>
 EOF
 cat >"$tmp/chart.html" <<EOF
 <!doctype html>$css<main><div style="position:fixed;top:20px;left:10px"><svg width="300" height="22">
@@ -162,7 +167,7 @@ take leak
 open_page leak
 node "$here/cdp-shot.js" "$port" leak.html "$tmp/still.png" --viewport 400x300@1 --eval "$(cat "$here/web-prep.js")" >"$tmp/still.log"
 stop_chrome
-grep -q 'visible identifiers 2' "$tmp/still.log" || fail "leak: the still reports $(grep -o 'visible identifiers.*' "$tmp/still.log"), not 2"
+grep -q 'visible identifiers 4' "$tmp/still.log" || fail "leak: the still reports $(grep -o 'visible identifiers.*' "$tmp/still.log"), not 4"
 summary leak
 
 before=$bad
