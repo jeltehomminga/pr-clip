@@ -21,7 +21,8 @@
 //   --eval '<js>'    run this in the page after the settle and right before the shot (hide overlays,
 //              scroll, blur an identifier); prints its return value. It runs after the viewport
 //              change on purpose: that change re-renders the page and would undo earlier DOM edits.
-//              identifiers.json goes in first as window.vsIds, for scripts/web-prep.js.
+//              scripts/web-ids.js always goes in first, with or without --eval: it blurs every
+//              identifier of identifiers.json on the page.
 //   --transparent    PNG with alpha: Chrome's default background goes transparent for the shot. The
 //              page's own backgrounds still paint, so clear them in --eval (html, body). For a
 //              component cut out with its real shadow, to sit on a video stage.
@@ -32,6 +33,7 @@ const WebSocket = require('ws')
 const fs = require('fs')
 const path = require('path')
 const ids = fs.readFileSync(path.join(__dirname, '..', 'identifiers.json'), 'utf8')
+const blurIds = `window.vsIds = ${ids}.patterns;\n${fs.readFileSync(path.join(__dirname, 'web-ids.js'), 'utf8')};\n`
 
 const args = process.argv.slice(2)
 let viewport = null
@@ -115,15 +117,13 @@ http.get({ host: '127.0.0.1', port, path: '/json' }, (r) => {
       if (viewport) await send('Emulation.setDeviceMetricsOverride', viewport)
       const wait = settleMs ?? (viewport ? 500 : 0) // reflow, hydration, re-fetch - see --settle above
       if (wait) await new Promise((res) => setTimeout(res, wait))
-      if (evalJs) {
-        const r1 = await send('Runtime.evaluate', { expression: `window.vsIds = ${ids}.patterns;\n${evalJs}`, returnByValue: true, awaitPromise: true })
-        if (r1.result?.exceptionDetails) {
-          console.error('eval failed: ' + r1.result.exceptionDetails.exception?.description)
-          process.exit(3)
-        }
-        if (r1.result?.result?.value !== undefined) console.log('eval: ' + r1.result.result.value)
-        await new Promise((res) => setTimeout(res, 700)) // let the page repaint after the edit
+      const r1 = await send('Runtime.evaluate', { expression: blurIds + (evalJs ?? ''), returnByValue: true, awaitPromise: true })
+      if (r1.result?.exceptionDetails) {
+        console.error('eval failed: ' + r1.result.exceptionDetails.exception?.description)
+        process.exit(3)
       }
+      if (evalJs && r1.result?.result?.value !== undefined) console.log('eval: ' + r1.result.result.value)
+      await new Promise((res) => setTimeout(res, 700)) // let the page repaint after the edit
       const params = { format: 'png', captureBeyondViewport: !viewport, fromSurface: true }
       if (clipArg) {
         const clip = JSON.parse(clipArg)
