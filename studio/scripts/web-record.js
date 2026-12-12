@@ -11,10 +11,15 @@
 // timestamp, and the last one until the stop, so a state stays on screen exactly as long as it did
 // in the browser. ffmpeg then resamples that to constant 30 fps.
 //
-// --prep injects a script on every new document (overlays hidden, identifiers blurred before the
-// first paint), after window.vsIds from identifiers.json, and runs it once on the page as it is. --reload reloads the page once the
-// screencast runs, which is how a widget that loads with the page is filmed. Trim the white reload
-// frames with trimBefore (frame-probe.js).
+// Every take blurs the identifiers of identifiers.json before they can paint (web-ids.js), and filming
+// starts only once the page has painted that. As the take ends, the page is scanned: when an identifier
+// is still readable the script names its element and exits 7 (the mp4 is still written, to look at).
+// The scan sees only the end state, so a look at the frames stays needed.
+//
+// --prep injects a script on every new document (overlays hidden and window.vsBlur blurred before the
+// first paint), and runs it once on the page as it is. --reload reloads the page once the screencast
+// runs, which is how a widget that loads with the page is filmed. Trim the white reload frames with
+// trimBefore (frame-probe.js).
 //
 // --mobile films a phone or tablet: mobile layout plus touch input, so Input.dispatchTouchEvent from
 // a driver reaches the page as touch. The override lives in this script's own CDP session: one set
@@ -126,9 +131,16 @@ http
         await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile })
         if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
         const ids = fs.readFileSync(path.join(__dirname, '..', 'identifiers.json'), 'utf8')
-        const source = prep && `window.vsIds = ${ids}.patterns;\n${fs.readFileSync(prep, 'utf8')}`
-        const script = source && (await send('Page.addScriptToEvaluateOnNewDocument', { source }))
-        if (source) await send('Runtime.evaluate', { expression: source })
+        const blurIds = fs.readFileSync(path.join(__dirname, 'web-ids.js'), 'utf8')
+        const source = `window.vsIds = ${ids}.patterns;\n${blurIds};\n${prep ? fs.readFileSync(prep, 'utf8') : ''}`
+        const script = await send('Page.addScriptToEvaluateOnNewDocument', { source })
+        const ran = await send('Runtime.evaluate', { expression: source })
+        if (ran.result?.exceptionDetails) {
+          console.error('prep failed: ' + ran.result.exceptionDetails.exception?.description)
+          process.exit(8)
+        }
+        // Film only once the page has painted with it (two animation frames; 500 ms where they don't run).
+        await send('Runtime.evaluate', { expression: 'new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); setTimeout(r, 500) })', awaitPromise: true })
         if (mobile) await new Promise((r) => setTimeout(r, 1000))
         const start = { format: 'png', maxWidth: width * dpr, maxHeight: height * dpr, everyNthFrame: 1 }
         await send('Page.startScreencast', start)
@@ -140,11 +152,15 @@ http
         setTimeout(async () => {
           const stopAt = Date.now() / 1000
           await send('Page.stopScreencast')
-          if (script?.result?.identifier) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.result.identifier })
+          // No list means the scan didn't run: that fails the take as well.
+          const left = (await send('Runtime.evaluate', { expression: 'window.vsVisibleIds()', returnByValue: true })).result?.result?.value
+          if (script.result?.identifier) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.result.identifier })
           await send('Emulation.clearDeviceMetricsOverride')
           if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: false })
           ws.close()
-          process.exit(encode(frames, stopAt))
+          const code = encode(frames, stopAt)
+          if (left?.length !== 0) console.error(left ? `visible identifiers ${left.length} (${left.join(', ')}): blur them with window.vsBlur or reframe, never ship this take` : 'the identifier scan did not run: check the take by eye or film it again')
+          process.exit(code || (left?.length === 0 ? 0 : 7))
         }, seconds * 1000)
       })
     })

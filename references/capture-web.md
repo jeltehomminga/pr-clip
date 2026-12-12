@@ -37,14 +37,23 @@ node scripts/cdp-shot.js 9333 <url-substr> videos/<KEY>/media/01-before.png \
 
 ## Hide overlays and blur identifiers
 
+**Identifiers blur by themselves.** `cdp-shot.js` and `web-record.js` load `scripts/web-ids.js` into every page they capture, with or without a prep. It blurs each element whose text or field value matches a pattern in `identifiers.json`, anywhere on the page, before the browser paints it.
+
+It can't see everything. Name the element in `window.vsBlur` for:
+
+- an iframe, a canvas, an image, or a web component (blur the component itself);
+- a name, a greeting or an address: no pattern matches those unless you add one;
+- a field the take types an identifier into: it stays readable until the pattern matches;
+- an identifier split over several elements (`<b>ada</b><b>@example.com</b>`).
+
 `scripts/web-prep.js` runs in the page before a still:
 
 - It hides the known dev overlays by name, plus every CSS selector in `window.vsHide`.
-- It blurs every text that matches a pattern in `identifiers.json`, plus every selector in `window.vsBlur`.
+- It blurs every selector in `window.vsBlur`.
 - It scrolls to `window.vsScrollY`.
-- It scans the text left on screen and prints `hidden N, other fixed N (…), blurred N, visible identifiers N`.
+- It scans what is left on screen and prints `hidden N, other fixed N (…), blurred N, visible identifiers N`.
 
-The output must read `visible identifiers 0`. Otherwise blur that element too, or reframe. Never ship it.
+The output must read `visible identifiers 0`. Otherwise it names the elements: blur them too, or reframe. Never ship it. The scan finds a split identifier and one in an open web component, but nothing in an iframe, a canvas or an image: look at the shot for those.
 
 ```bash
 --eval "window.vsScrollY = 820; window.vsHide = ['#chat-launcher']; window.vsBlur = ['.account-switcher', '[data-testid=address]']; $(cat scripts/web-prep.js)"
@@ -52,7 +61,8 @@ The output must read `visible identifiers 0`. Otherwise blur that element too, o
 
 - **"other fixed"** lists fixed elements it didn't hide. A new overlay there (a chat launcher, a cookie banner) gets its selector in `window.vsHide`.
 - It never hides "everything fixed". Dialogs, drawers, menus and snackbars are fixed too, and may be what the PR changed.
-- A dialog that shows an address or account number needs its own `window.vsBlur` entry in the same `--eval`.
+- A dialog that shows an address needs its own `window.vsBlur` entry in the same `--eval`.
+- Name the element that holds the text, not a big container: the blur grows with that element's own font size. An element without a box of its own (`display: contents`, an SVG `tspan`) can't blur: name its parent.
 - Add your product's own patterns to `identifiers.json`: customer numbers, IBANs, phone numbers. Write identifiers in notes and props in short form only: 4711…0042.
 
 ## Stubs
@@ -82,8 +92,9 @@ node scripts/web-record.js 9333 <url-substr> videos/<KEY>/media/01-before.mp4 \
 ```
 
 - `--reload` reloads the page once the screencast runs. That is how you film a widget that loads with the page. Trim the white reload frames off the start.
-- `--prep` injects the script on every new document, and runs it once on the page as it is.
-- `scripts/web-prep-live.js` is `web-prep.js` for a recording. It hides the overlays and blurs identifiers from the first paint. It applies again every 50 ms for 20 s, because the app keeps adding nodes while it loads.
+- `--prep` injects the script on every new document, and runs it once on the page as it is. A typo in one of its selectors stops the take (exit 8).
+- `scripts/web-prep-live.js` is `web-prep.js` for a recording: it hides the overlays and blurs `window.vsBlur` from the first paint, also on what the app adds later.
+- **Exit 7: an identifier was still readable when the take ended.** The script names the element. Blur it with `window.vsBlur` or reframe, and film again; the mp4 is there to look at, never to ship. The scan sees only the end of the take, so look at the frames in between as well.
 - For per-clip selectors, write a prep file for the clip and pass that:
 
   ```bash
@@ -122,7 +133,7 @@ Drive the take from a second CDP session while `web-record.js` films: start the 
   - Start from a focus point a user would have: give the element before the control `tabindex=-1` and no outline, and focus it, as after a click on it. Then press Tab.
 - **Phone.** `node scripts/web-record.js … --mobile --viewport 412x823@2 --prep scripts/web-prep-live.js`.
   - The recorder owns the phone override and touch emulation. An override set from another CDP session ends when that session closes, and flips the layout back mid-take.
-  - The page re-lays out when the take starts (the recorder waits 1 s for it). So the driver preps about 2 s after the recorder starts: scroll the control to mid-screen, put up the finger mark, check the identifier count is 0. Trim the re-layout and the scroll off the start.
+  - The page re-lays out when the take starts (the recorder waits 1 s for it). So the driver preps about 2 s after the recorder starts: scroll the control to mid-screen, put up the finger mark, check the identifier count is 0. Trim the re-layout and the scroll off the start. A driver that runs `web-prep.js` on a page `web-record.js` isn't filming loads `web-ids.js` first (its header shows how).
   - Touch with `Input.dispatchTouchEvent`. The driver shows a grey circle while a touch is down.
 - **Record both sides even when you expect no difference.** On one clip the old slider also followed a finger. The phone view became an after-only Mobile beat, and the recorded before went into `notShown`.
 
