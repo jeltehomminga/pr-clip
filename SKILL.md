@@ -4,7 +4,7 @@ description: Makes before/after video clips of a GitHub pull request. Use when t
 license: MIT
 compatibility: macOS with Node 24 or later, ffmpeg, jq and the gh CLI, and an agent that runs shell commands and looks at images. Web clips need Chrome; app clips need Xcode or the Android SDK, argent and an Expo dev client.
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
 ---
 
 # PR clip
