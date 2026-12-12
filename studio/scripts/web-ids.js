@@ -6,8 +6,9 @@
 // an image, a shadow root (the scan does read an open one). Blur the element around those with
 // window.vsBlur. After a change here, run scripts/web-blur.check.sh.
 (() => {
-  if (window.vsVisibleIds) return // one observer per page, however often this is injected
-  const patterns = window.vsIds.map((p) => new RegExp(p.regex, "i"))
+  // One observer per page, however often this is injected; window.vsIds may have changed since.
+  if (window.vsLoadIds) return window.vsLoadIds()
+  let patterns
   const isId = (text) => patterns.some((p) => p.test(text))
 
   // Constructed sheets: a page's content security policy blocks an injected <style>, not these.
@@ -29,7 +30,11 @@
   const ownText = (el) => [...el.childNodes].map((n) => (n.nodeType === 3 ? n.data : n.nodeType === 8 ? "" : " ")).join("")
   const field = "textarea, input:not([type=checkbox], [type=radio], [type=hidden])"
   const hasId = (el) => !/^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName) && (isId(ownText(el)) || (el.matches(field) && isId(el.value)))
-  const mark = (el) => hasId(el) && (el.closest("select") ?? el).setAttribute("data-vs-blur", "")
+  // A filter does nothing on these, though the computed style says blur: the parent has to take it.
+  const paints = (el) => !el.matches("text *, select *") && getComputedStyle(el).display !== "contents"
+  const up = (el) => el.parentElement ?? el.getRootNode().host
+  const painter = (el) => (paints(el) ? el : painter(up(el)))
+  const mark = (el) => hasId(el) && painter(el).setAttribute("data-vs-blur", "")
   const markAll = (root) => [root, ...root.querySelectorAll("*")].forEach(mark)
 
   // The observer runs before the browser paints the change it reports.
@@ -38,7 +43,11 @@
     for (const el of changed) if (el?.nodeType === 1) mark(el)
     for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1) markAll(n)
   }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["value"] })
-  if (document.documentElement) markAll(document.documentElement)
+  window.vsLoadIds = () => {
+    patterns = window.vsIds.map((p) => new RegExp(p.regex, "i"))
+    if (document.documentElement) markAll(document.documentElement)
+  }
+  window.vsLoadIds()
   // Typing, and a script that sets a field's value, change no node: catch the write itself.
   document.addEventListener("input", (e) => mark(e.target), true)
   for (const proto of [HTMLInputElement.prototype, HTMLTextAreaElement.prototype]) {
@@ -59,10 +68,10 @@
   }, 50)
 
   const readable = (el) => {
-    const r = el.getBoundingClientRect()
+    const r = painter(el).getBoundingClientRect()
     if (r.width === 0 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false
-    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
-    for (let a = el; a; a = a.parentElement ?? a.getRootNode().host) if (parseFloat(getComputedStyle(a).filter.split("blur(")[1]) >= 6) return false
+    if (!painter(el).checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
+    for (let a = el; a; a = up(a)) if (paints(a) && parseFloat(getComputedStyle(a).filter.split("blur(")[1]) >= 6) return false
     return true
   }
   const everyElement = (root) => [...root.querySelectorAll("*")].flatMap((el) => [el, ...(el.shadowRoot ? everyElement(el.shadowRoot) : [])])

@@ -2,7 +2,9 @@
 # Checks that a web capture never shows an identifier: films and shoots test pages in a headless Chrome
 # of its own and looks for dark (sharp) text in every screencast frame.
 #   scripts/web-blur.check.sh [runs]     (default 5, about 90 s; 20 take 6 min)
-#   page    emails and a long number in the page body, an input and a textarea: recording and still
+#   page    emails and a long number in the page body, in fields, in an SVG and in an element without a
+#           box of its own: recording and still
+#   ids     a pattern added to identifiers.json between two captures of one page: the second uses it
 #   leak    an email split over two elements, which the blur can't match: the take must fail (exit 7)
 #   first   an element named in window.vsBlur, there from the start: blurred in the first frame too. A
 #           race: without web-record.js's wait for the paint 5 of 40 takes failed, so after a change to
@@ -44,6 +46,8 @@ cat >"$tmp/page.html" <<EOF
 <p style="top:80px" id="split"></p>
 <input style="top:110px" value="ada@example.com">
 <textarea style="top:140px">ada@example.com</textarea>
+<p style="top:165px"><span>ada@example.com</span> <span style="display:contents">ada@example.com</span></p>
+<svg style="position:fixed;top:185px;left:10px" width="300" height="22"><text y="16"><tspan>ada@example.com</tspan></text></svg>
 <p style="top:230px">Plain line</p></main>
 <script>document.getElementById('split').append('ada', '@example.com')</script>
 EOF
@@ -115,7 +119,7 @@ sharp() { awk -v l="$limit" '$1 < l' | wc -l | tr -d ' '; }
 bad=0
 fail() { echo "FAIL $*"; bad=$((bad + 1)); }
 summary() { if [ "$bad" = "$before" ]; then echo "ok   $1"; fi; }
-ids=380:180:0:10   # where every test page keeps its identifiers
+ids=380:200:0:10   # where every test page keeps its identifiers
 plain=380:40:0:220 # the ordinary line of page.html
 
 before=$bad
@@ -135,6 +139,15 @@ stop_chrome
 [ "$(luma "$plain" -i "$tmp/still.png" | sharp)" = 1 ] || fail "page: the still's ordinary line is not sharp"
 grep -q 'visible identifiers 0' "$tmp/still.log" || fail "page: the still reports $(grep -o 'visible identifiers.*' "$tmp/still.log")"
 summary page
+
+before=$bad
+open_page first
+node "$here/cdp-shot.js" "$port" first.html "$tmp/still.png" --viewport 400x300@1 >/dev/null
+node "$here/cdp-shot.js" "$port" first.html "$tmp/still.png" --viewport 400x300@1 \
+  --eval "window.vsIds = [{ regex: 'Good morning' }]; $(cat "$here/web-ids.js")" >/dev/null
+stop_chrome
+[ "$(luma "$ids" -i "$tmp/still.png" | sharp)" = 0 ] || fail "ids: the second still ignores the new pattern"
+summary ids
 
 before=$bad
 take leak

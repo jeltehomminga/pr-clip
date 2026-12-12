@@ -62,7 +62,7 @@ The output must read `visible identifiers 0`. Otherwise it names the elements: b
 - **"other fixed"** lists fixed elements it didn't hide. A new overlay there (a chat launcher, a cookie banner) gets its selector in `window.vsHide`.
 - It never hides "everything fixed". Dialogs, drawers, menus and snackbars are fixed too, and may be what the PR changed.
 - A dialog that shows an address needs its own `window.vsBlur` entry in the same `--eval`.
-- Name the element that holds the text, not a big container: the blur grows with that element's own font size.
+- Name the element that holds the text, not a big container: the blur grows with that element's own font size. An element without a box of its own (`display: contents`, an SVG `tspan`) can't blur: name its parent.
 - Add your product's own patterns to `identifiers.json`: customer numbers, IBANs, phone numbers. Write identifiers in notes and props in short form only: 4711…0042.
 
 ## Stubs
