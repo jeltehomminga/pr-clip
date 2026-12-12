@@ -30,7 +30,8 @@
   const ownText = (el) => [...el.childNodes].map((n) => (n.nodeType === 3 ? n.data : n.nodeType === 8 ? "" : " ")).join("")
   const field = "textarea, input:not([type=checkbox], [type=radio], [type=hidden])"
   const hasId = (el) => !/^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName) && (isId(ownText(el)) || (el.matches(field) && isId(el.value)))
-  // A filter does nothing on these, though the computed style says blur: the parent has to take it.
+  // A filter does nothing on `display: contents` or inside a select, though the computed style says blur: the
+  // parent has to take it. SVG text goes to its <text> to be safe: Chrome 158 blurs a tspan, older ones are untested.
   const paints = (el) => !el.matches("text *, select *") && getComputedStyle(el).display !== "contents"
   const up = (el) => el.parentElement ?? el.getRootNode().host
   const painter = (el) => (paints(el) ? el : painter(up(el)))
