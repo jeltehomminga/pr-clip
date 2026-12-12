@@ -40,6 +40,23 @@ check("plain titles: the conventional prefix goes, the first letter goes up", ()
   assert.equal(plainTitle("Show the total"), "Show the total")
 })
 
+check("a [scope] title: no scope and no backticks on the card, and a fix is still a bug fix", () => {
+  const title = "[pickers] Fix the day grid tab stop when `referenceDate` is disabled"
+  const d = details(pr({ title }))
+  assert.equal(d.kind, "Bug fix")
+  assert.equal(d.title, "Fix the day grid tab stop when referenceDate is disabled")
+  assert.equal(d.prTitle, "[pickers] Fix the day grid tab stop when referenceDate is disabled")
+  assert.equal(plainTitle("[docs][pickers] feat(x): add a page"), "Add a page")
+})
+
+check("kind: a bug label makes a bug fix, a title that only starts like one doesn't", () => {
+  const kind = (title: string, ...labels: string[]) => details(pr({ title, labels: labels.map((name) => ({ name })) })).kind
+  assert.equal(kind("[pickers] Keep the tab stop on an enabled day", "type: bug", "scope: pickers"), "Bug fix")
+  assert.equal(kind("Keep the tab stop on an enabled day", "kind/bug"), "Bug fix")
+  assert.equal(kind("Fixed header for the table", "debugger"), "Feature")
+  assert.equal(kind("Add a pager", "enhancement"), "Feature")
+})
+
 check("merged fix: approvers once each, the first stable tag is the release, the closed issue titles the card", () => {
   const d = details(
     pr({

@@ -83,17 +83,20 @@ entries() { # entries <take json> <setup|after>
   # fd 4, not stdin: argent and adb read stdin and would eat the next entries
   while IFS= read -r e <&4; do [ -z "$e" ] || entry "$e" || return 1; done 4< <(jq -c --arg k "$2" '.[$k] // [] | .[]' <<<"$1")
 }
-aim() { # aim <take json> : every `aim` point lies inside its labelled element right now
-  local a label frame text
-  text=$(cd /tmp && argent run describe --udid "$dev" | jq -r .description)
+aim() { # aim <take json> : every `aim` point lies inside an element with its label right now
+  local a label frames text
+  # --raw: without it argent 0.38 prints only a tap point @(x,y) for ordinary controls, no frame
+  text=$(cd /tmp && argent run describe --udid "$dev" --raw | jq -r .description)
   while IFS= read -r a; do
     [ -n "$a" ] || continue
     label=$(jq -r .label <<<"$a")
-    # argent 0.33 prints the frame as (x,y,w,h), older versions with a space after each comma
-    frame=$(grep -F "\"$label\"" <<<"$text" | head -1 | sed -E 's/.*\(([0-9.]+), *([0-9.]+), *([0-9.]+), *([0-9.]+)\) *$/\1 \2 \3 \4/')
-    awk -v x="$(jq -r .x <<<"$a")" -v y="$(jq -r .y <<<"$a")" -v f="$frame" -v l="$label" 'BEGIN {
-      n = split(f, b, " "); ok = n == 4 && x >= b[1] && x <= b[1] + b[3] && y >= b[2] && y <= b[2] + b[4]
-      print "aim " (ok ? "ok" : "FAIL") ": \"" l "\" at " x "," y ", element " (n == 4 ? f : "not on screen"); exit !ok }' || return 1
+    # argent 0.33 prints the frame as (x,y,w,h), older versions with a space after each comma. Every
+    # element with the label counts: a field and its caption can share one.
+    frames=$(grep -F "\"$label\"" <<<"$text" | sed -n -E 's/.*\(([0-9.]+), *([0-9.]+), *([0-9.]+), *([0-9.]+)\) *$/\1 \2 \3 \4/p' | paste -sd ';' -)
+    awk -v x="$(jq -r .x <<<"$a")" -v y="$(jq -r .y <<<"$a")" -v fs="$frames" -v l="$label" 'BEGIN {
+      n = split(fs, all, ";"); ok = 0
+      for (i = 1; i <= n && !ok; i++) { split(all[i], b, " "); ok = x >= b[1] && x <= b[1] + b[3] && y >= b[2] && y <= b[2] + b[4] }
+      print "aim " (ok ? "ok" : "FAIL") ": \"" l "\" at " x "," y ", element " (n > 0 ? fs : "not on screen"); exit !ok }' || return 1
   done < <(jq -c '.aim // [] | .[]' <<<"$1")
 }
 

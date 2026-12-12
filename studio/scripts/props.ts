@@ -29,17 +29,22 @@ export type GhPr = {
   mergedAt?: string | null
   reviews?: { author: { login: string } | null; state: string }[]
   milestone?: { title: string } | null
+  labels?: { name: string }[]
   closingIssuesReferences?: { url: string }[]
 }
-export const prFields = "number,state,title,url,author,headRefOid,baseRefName,mergeCommit,mergedAt,reviews,milestone,closingIssuesReferences"
+export const prFields = "number,state,title,url,author,headRefOid,baseRefName,mergeCommit,mergedAt,reviews,milestone,labels,closingIssuesReferences"
 /** The issue the PR closes, if any: its title heads the end card and the QR opens it. */
 export type GhIssue = { number: number; title: string; url: string }
 /** Once merged: the merge date and the tags that contain the merge, earliest version first. */
 export type Merged = { on: string; tags: { name: string; on: string }[] }
 
-/** A title without its conventional-commit prefix, starting upper case: "fix(cart): empty total" -> "Empty total". */
+const unscoped = (title: string) => title.trim().replace(/^(\[[^\]]*\]\s*)+/, "")
+/** GitHub shows backticks as code; the card would show the characters. */
+const unticked = (title: string) => title.replaceAll("`", "")
+
+/** A title without its [scope], conventional-commit prefix and backticks, starting upper case: "[cart] fix: empty total" -> "Empty total". */
 export function plainTitle(title: string) {
-  const plain = title.trim().replace(/^\w+(\([^)]*\))?!?:\s*/, "")
+  const plain = unticked(unscoped(title).replace(/^\w+(\([^)]*\))?!?:\s*/, ""))
   return plain.charAt(0).toUpperCase() + plain.slice(1)
 }
 
@@ -62,9 +67,9 @@ export function details(pr: GhPr, issue?: GhIssue, merged?: Merged): Details {
     else if (first) facts.push({ label: "First build", value: first.name.replace(/^v/, "") })
   }
   return {
-    kind: /^fix\b/.test(pr.title) ? "Bug fix" : "Feature",
+    kind: /^fix\b/i.test(unscoped(pr.title)) || pr.labels?.some((l) => /\bbug(fix)?\b/i.test(l.name)) ? "Bug fix" : "Feature",
     title: plainTitle(issue?.title ?? pr.title),
-    prTitle: pr.title,
+    prTitle: unticked(pr.title),
     ...(pr.milestone?.title ? { sprint: pr.milestone.title } : {}),
     url: issue?.url ?? pr.url,
     facts,
