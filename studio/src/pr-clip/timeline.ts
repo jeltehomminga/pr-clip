@@ -85,7 +85,7 @@ export type CaptureContext = {
   device: string
   locale: string
   theme: string
-  /** A data profile, never a real identifier: "test user 3: one open invoice of € 60". */
+  /** A data profile, never a real identifier: "Demo customer: one open invoice of € 60". */
   account: string
 }
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

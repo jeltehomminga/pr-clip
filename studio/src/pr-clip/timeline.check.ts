@@ -334,7 +334,7 @@ rejects(
 )
 rejects("a fact without a value", (p) => (p.details = card([{ label: "a", value: "" }])), /fact 1 is empty/)
 
-const captured = (account = "test user 3 (4711…0042): 1 open invoice"): CaptureContext => ({
+const captured = (account = "Demo customer (4711…0042): 1 open invoice"): CaptureContext => ({
   env: "staging",
   date: "2026-10-11",
   device: "iPhone 17 Pro simulator",
