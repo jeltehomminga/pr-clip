@@ -74,7 +74,7 @@ Subagents you hand work to start fresh. Their prompts carry the clip's key and t
    - Brackets measured with `node scripts/measure-bounds.js`, never read off a preview (`references/capture-web.md` § Brackets).
    - Trims of each recording, from the settle frames of step 4, then `props.ts` once more for the holds.
    - States and variants beats from step 2, with their `state` fields.
-   - `capture`: env, date, device, locale, theme, and the account as a data profile, never a real identifier ("test user 3: one open invoice").
+   - `capture`: env, date, device, locale, theme, and the account as a data profile, never a real identifier ("Demo customer: one open invoice").
    - The Screen and Captured facts on the `details` card.
    - Done when `npm test` passes, `node scripts/frames.ts videos/<KEY>/props.json` prints the length you expect, and `node scripts/context.ts videos/<KEY>/props.json` passes (it fails on a missing `capture` or `reach`, and on a full identifier).
 6. **Render and check.** Run `scripts/clip.sh <KEY>` in the background: `props.ts`, `npm test`, `render.sh --gif`, one full-size still per beat, `check.sh` and `check.sh sheet`, in one call. Only a failing step prints, with its tail; the full log is `videos/<KEY>/clip.log`. Every check row must pass (`references/checks.md`).

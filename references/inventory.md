@@ -45,7 +45,7 @@ The table feeds the share copy's agent context (`scripts/context.ts` writes it i
   - `i18n`: the keys as the code spells them;
   - `reach`: how the capture got there, written for a tester ("stubbed: one subscription with status Pending"), with repro tips.
 - **Out rows** go into `notShown` as `{ "state", "why" }`.
-- **Once per clip**: `capture` (env, date, device, locale, theme, and the account as a data profile with any id in short form: "test user 3, account 4711…0042: one open invoice of € 60"), the base commit and the design node URL (`figma`).
+- **Once per clip**: `capture` (env, date, device, locale, theme, and the account as a data profile with any id in short form: "Demo customer, account 4711…0042: one open invoice of € 60"), the base commit and the design node URL (`figma`).
 - A clip with `pr` needs `capture` and a `state.reach` on every pair and capture. `scripts/context.ts` fails without them, and on a full identifier.
 - **No acceptance-criteria numbers** on beats or in the JSON. They go wrong once the issue's criteria are edited or renumbered. The captions say what each beat shows, and the end card's QR opens the live issue.
 - Findings outside the PR (a bug the clip stumbled on) go to the user in the chat, never into the JSON.
